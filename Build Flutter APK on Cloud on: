@@ -1,0 +1,40 @@
+```yaml
+name: Build Flutter APK on Cloud
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '1 * * * *'
+
+jobs:
+  build_signals_and_app:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install ccxt pandas numpy
+      - run: |
+          if [ -f "signal_engine.py" ]; then
+            python signal_engine.py
+            git config user.name "SignalBot"
+            git config user.email "bot@github.com"
+            git add signals.json
+            git commit -m "Update signals" || true
+            git push || true
+          fi
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+      - run: |
+          flutter create crypto_app
+          cp main.dart crypto_app/lib/main.dart
+          cd crypto_app
+          flutter pub add http webview_flutter
+          flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Crypto-Rules-MVP-APK
+          path: crypto_app/build/app/outputs/flutter-apk/app-release.apk
